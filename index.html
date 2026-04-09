@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Immersive Gallery | Full‑screen Background + Bubble Chips</title>
+    <!-- Google Fonts + Font Awesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            overflow-x: hidden;
+            background: #0a0a0a;
+        }
+
+        /* ----- Fullscreen Background Slider ----- */
+        .fullscreen-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            overflow: hidden;
+        }
+        .bg-slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            opacity: 0;
+            transition: opacity 1.2s ease-in-out;
+        }
+        .bg-slide.active {
+            opacity: 1;
+        }
+        /* Overlay + blur */
+        .bg-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(12px);
+            z-index: -1;
+        }
+
+        /* Main content */
+        .content {
+            position: relative;
+            z-index: 2;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem 1.5rem 4rem;
+        }
+
+        /* Hero text */
+        .hero-text {
+            text-align: center;
+            margin-bottom: 3rem;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .hero-text h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        .hero-text p {
+            font-size: 1.1rem;
+            opacity: 0.85;
+        }
+
+        /* Dynamic gradient bar (behind bubbles) */
+        .gradient-bar {
+            width: 100%;
+            height: 180px;
+            background: linear-gradient(135deg, #ff6b6b, #4a90e2);
+            border-radius: 40px 40px 0 0;
+            margin-top: auto;
+            transition: background 0.5s ease;
+            box-shadow: 0 -10px 30px rgba(0,0,0,0.2);
+        }
+
+        /* Chips / Bubbles container */
+        .bubbles-container {
+            max-width: 1000px;
+            margin: 2rem auto;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            padding: 1rem;
+        }
+        .chip {
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(16px);
+            border-radius: 60px;
+            padding: 0.8rem 1.6rem;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 1rem;
+        }
+        .chip i {
+            font-size: 1.1rem;
+        }
+        .chip:hover {
+            background: rgba(255,255,255,0.35);
+            transform: translateY(-4px);
+            backdrop-filter: blur(20px);
+        }
+        .chip.active-chip {
+            background: white;
+            color: #1e1e2a;
+            border-color: white;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+        }
+
+        /* ----- Drawer / Modal (expanded card) ----- */
+        .drawer {
+            position: fixed;
+            bottom: -100%;
+            left: 0;
+            width: 100%;
+            background: rgba(20,20,30,0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 32px 32px 0 0;
+            transition: bottom 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            z-index: 1000;
+            padding: 2rem 1.5rem 2rem;
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.4);
+            border-top: 1px solid rgba(255,255,255,0.2);
+        }
+        .drawer.open {
+            bottom: 0;
+        }
+        .drawer-content {
+            max-width: 800px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            color: white;
+        }
+        .drawer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .drawer-header h2 {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+        .close-drawer {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.8rem;
+            cursor: pointer;
+            opacity: 0.7;
+            transition: 0.2s;
+        }
+        .close-drawer:hover {
+            opacity: 1;
+        }
+        .drawer-desc {
+            font-size: 1rem;
+            line-height: 1.5;
+            opacity: 0.9;
+        }
+        .drawer-meta {
+            display: flex;
+            gap: 1rem;
+            font-size: 0.9rem;
+            background: rgba(255,255,255,0.1);
+            padding: 0.5rem 1rem;
+            border-radius: 60px;
+            width: fit-content;
+        }
+        .drawer-btn {
+            background: white;
+            color: #1e1e2a;
+            border: none;
+            padding: 0.7rem 1.5rem;
+            border-radius: 40px;
+            font-weight: 600;
+            margin-top: 0.5rem;
+            cursor: pointer;
+            transition: 0.2s;
+            width: fit-content;
+        }
+        .drawer-btn:hover {
+            transform: scale(1.02);
+            background: #f0f0f0;
+        }
+
+        /* Mobile adjustments */
+        @media (max-width: 640px) {
+            .hero-text h1 { font-size: 2rem; }
+            .chip { padding: 0.5rem 1.2rem; font-size: 0.85rem; }
+            .gradient-bar { height: 140px; }
+            .drawer-header h2 { font-size: 1.4rem; }
+        }
+
+        /* small footer */
+        .footnote {
+            text-align: center;
+            margin-top: 2rem;
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.5);
+        }
+    </style>
+</head>
+<body>
+
+<div class="fullscreen-bg" id="bgSlider">
+    <!-- slides will be injected via JS -->
+</div>
+<div class="bg-overlay"></div>
+
+<div class="content">
+    <div class="hero-text">
+        <h1><i class="fas fa-glasses"></i> Immersive Gallery</h1>
+        <p>Full‑screen stories • Click any bubble to expand</p>
+    </div>
+
+    <div class="bubbles-container" id="bubblesContainer"></div>
+    <div class="gradient-bar" id="gradientBar"></div>
+    <div class="footnote">
+        <i class="fas fa-palette"></i> Gradient adapts to active album • Background slides every 6s
+    </div>
+</div>
+
+<!-- Drawer / Modal -->
+<div id="drawer" class="drawer">
+    <div class="drawer-content">
+        <div class="drawer-header">
+            <h2 id="drawerTitle"></h2>
+            <button class="close-drawer" id="closeDrawerBtn">&times;</button>
+        </div>
+        <div id="drawerDesc" class="drawer-desc"></div>
+        <div id="drawerMeta" class="drawer-meta"></div>
+        <button class="drawer-btn" id="drawerActionBtn"><i class="fas fa-eye"></i> View Full Album</button>
+    </div>
+</div>
+
+<script>
+    // Dummy album data (cover for background + details)
+    const albums = [
+        { id: 1, title: "Neon Dreams", desc: "Electric nights, glowing streets, and the pulse of the city after dark.", photoCount: 42, cover: "https://picsum.photos/id/0/1600/900", dominant: "#ff5e7c" },
+        { id: 2, title: "Mountain Silence", desc: "Crisp air, ancient pines, and horizons that stretch forever.", photoCount: 38, cover: "https://picsum.photos/id/104/1600/900", dominant: "#4a7c59" },
+        { id: 3, title: "Retro Waves", desc: "Synthwave aesthetics, vintage cars, and forgotten drive-ins.", photoCount: 27, cover: "https://picsum.photos/id/111/1600/900", dominant: "#e88d4a" },
+        { id: 4, title: "Ocean Whispers", desc: "Salty breeze, endless tides, and secrets of the deep.", photoCount: 53, cover: "https://picsum.photos/id/15/1600/900", dominant: "#2c7da0" },
+        { id: 5, title: "Urban Layers", desc: "Skyscrapers, subways, and the art of crowded solitude.", photoCount: 61, cover: "https://picsum.photos/id/20/1600/900", dominant: "#9b5e2c" },
+        { id: 6, title: "Golden Hour", desc: "Warm light, long shadows, and the magic of twilight.", photoCount: 34, cover: "https://picsum.photos/id/10/1600/900", dominant: "#e6a157" }
+    ];
+
+    // ---- Background Slider ----
+    let currentBgIndex = 0;
+    let bgInterval;
+    const bgContainer = document.getElementById('bgSlider');
+
+    function buildBackgroundSlides() {
+        bgContainer.innerHTML = '';
+        albums.forEach((album, idx) => {
+            const slide = document.createElement('div');
+            slide.className = 'bg-slide';
+            if (idx === 0) slide.classList.add('active');
+            slide.style.backgroundImage = `url(${album.cover})`;
+            bgContainer.appendChild(slide);
+        });
+    }
+
+    function rotateBackground() {
+        const slides = document.querySelectorAll('.bg-slide');
+        if (slides.length === 0) return;
+        slides[currentBgIndex].classList.remove('active');
+        currentBgIndex = (currentBgIndex + 1) % slides.length;
+        slides[currentBgIndex].classList.add('active');
+        // Also update active chip to match the new background album
+        setActiveChipByIndex(currentBgIndex);
+        updateGradientByAlbum(albums[currentBgIndex].dominant);
+    }
+
+    // ---- Bubbles / Chips ----
+    const bubblesContainer = document.getElementById('bubblesContainer');
+    let activeChipIndex = 0;
+
+    function buildChips() {
+        bubblesContainer.innerHTML = '';
+        albums.forEach((album, idx) => {
+            const chip = document.createElement('div');
+            chip.className = 'chip';
+            if (idx === 0) chip.classList.add('active-chip');
+            chip.innerHTML = `<i class="fas fa-images"></i> ${album.title} <span style="font-size:0.75rem;">📷 ${album.photoCount}</span>`;
+            chip.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setActiveChipByIndex(idx);
+                // manually sync background slide to this album
+                const slides = document.querySelectorAll('.bg-slide');
+                if (slides[idx]) {
+                    slides[currentBgIndex].classList.remove('active');
+                    currentBgIndex = idx;
+                    slides[currentBgIndex].classList.add('active');
+                    // reset timer to avoid immediate jump
+                    resetBgTimer();
+                }
+                updateGradientByAlbum(album.dominant);
+                openDrawer(album);
+            });
+            bubblesContainer.appendChild(chip);
+        });
+    }
+
+    function setActiveChipByIndex(index) {
+        const chips = document.querySelectorAll('.chip');
+        chips.forEach((chip, i) => {
+            if (i === index) chip.classList.add('active-chip');
+            else chip.classList.remove('active-chip');
+        });
+        activeChipIndex = index;
+    }
+
+    // Dynamic gradient based on dominant color
+    const gradientBar = document.getElementById('gradientBar');
+    function updateGradientByColor(hexColor) {
+        // create a complementary gradient: from the color to a darker variant
+        gradientBar.style.background = `linear-gradient(135deg, ${hexColor}dd, ${adjustBrightness(hexColor, -30)})`;
+    }
+    function updateGradientByAlbum(dominant) {
+        updateGradientByColor(dominant);
+    }
+    function adjustBrightness(hex, percent) {
+        // simple brightness adjust for gradient effect
+        let r, g, b;
+        if (hex.startsWith('#')) {
+            r = parseInt(hex.slice(1,3), 16);
+            g = parseInt(hex.slice(3,5), 16);
+            b = parseInt(hex.slice(5,7), 16);
+        } else {
+            return "#2c3e66";
+        }
+        r = Math.min(255, Math.max(0, r + percent));
+        g = Math.min(255, Math.max(0, g + percent));
+        b = Math.min(255, Math.max(0, b + percent));
+        return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    // ---- Drawer (expandable card) ----
+    const drawer = document.getElementById('drawer');
+    const drawerTitle = document.getElementById('drawerTitle');
+    const drawerDesc = document.getElementById('drawerDesc');
+    const drawerMeta = document.getElementById('drawerMeta');
+    const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+    const drawerAction = document.getElementById('drawerActionBtn');
+
+    function openDrawer(album) {
+        drawerTitle.innerText = album.title;
+        drawerDesc.innerText = album.desc;
+        drawerMeta.innerHTML = `<i class="fas fa-camera"></i> ${album.photoCount} photos  <i class="fas fa-calendar"></i> 2025 collection`;
+        drawer.classList.add('open');
+        // optional: store current album id for action
+        drawerAction.onclick = () => {
+            alert(`Opening full album: ${album.title} (demo)`);
+            // you could redirect or load lightbox
+        };
+    }
+    function closeDrawer() {
+        drawer.classList.remove('open');
+    }
+    closeDrawerBtn.addEventListener('click', closeDrawer);
+    // click outside drawer? optional: add overlay? but we can just close on background click (not needed for simplicity)
+    // but if user clicks on drawer content, don't close. We'll handle closing via button only.
+
+    // Background timer reset
+    function resetBgTimer() {
+        if (bgInterval) clearInterval(bgInterval);
+        bgInterval = setInterval(() => {
+            rotateBackground();
+        }, 6000);
+    }
+
+    // Initialize default gradient (first album)
+    function init() {
+        buildBackgroundSlides();
+        buildChips();
+        // set first gradient
+        updateGradientByAlbum(albums[0].dominant);
+        resetBgTimer();
+        // preload open first album drawer? no, only on click.
+        // but we want to ensure active chip matches bg
+        setActiveChipByIndex(0);
+    }
+
+    init();
+</script>
+</body>
+</html>
